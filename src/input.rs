@@ -470,8 +470,8 @@ mod tests {
         assert!(next_frame(&mut video, &slot) < 100_000);
         video.seek(4_000_000).unwrap();
         // A keyframe at or before 4 s: one a second in the file, a segment
-        // start (every 2 s) in HLS. Decoding then reaches 4 s. FFmpeg 9.1's
-        // HLS demuxer lands on the first frame after 4 s instead (4.023 s).
+        // start (every 2 s) in HLS. Decoding then reaches 4 s. With FFmpeg
+        // 9.1, HLS frames come out 23 ms later: the 4 s segment starts at 4.023 s.
         let pts = next_frame(&mut video, &slot);
         assert!((1_900_000..=4_050_000).contains(&pts), "seeked to {pts} µs");
         let mut last = pts;
