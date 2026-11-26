@@ -107,9 +107,10 @@ gpui-media follows gpui-mobile, on one `gpui-pre` version:
 3. Re-vendor `gpui-pre-windows`:
 
    ```sh
-   cargo fetch --target x86_64-pc-windows-msvc --target x86_64-unknown-linux-gnu
    vendor/update.sh <version>
    ```
+
+   It fetches the published crate into the cargo registry if it isn't there.
 
    A hunk that no longer applies stops it: fix it by hand in
    `vendor/gpui-pre-windows`, then `vendor/update.sh <version> --repatch`.
