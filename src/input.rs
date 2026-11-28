@@ -277,15 +277,11 @@ pub(super) fn open(origin: &Origin) -> Result<Opened> {
 }
 
 /// Open options for a custom reader: no protocol is needed, so nested opens
-/// (DASH BaseURL, concat `file`, ...) are refused, and playlist-type demuxers
-/// are left out of probing. `format_whitelist` is matched per demuxer short name.
+/// (DASH BaseURL, concat `file`, ...) are refused. No format whitelist: the
+/// player must keep opening whatever container it could before.
 fn reader_options() -> ffmpeg::Dictionary<'static> {
     let mut options = ffmpeg::Dictionary::new();
     options.set("protocol_whitelist", "none");
-    options.set(
-        "format_whitelist",
-        "matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,mpegts,avi,flv,asf,mpeg,mpegps,ogg,rm,mp3,aac,flac,wav",
-    );
     options
 }
 
