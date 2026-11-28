@@ -263,7 +263,7 @@ pub(super) fn open(origin: &Origin) -> Result<Opened> {
         Origin::File(path) => (ffmpeg::format::input(path)?, None),
         Origin::Reader(open) => {
             let reader = open().context("opening the reader")?;
-            (ffmpeg::format::input_from_stream(StreamIo::from_read_seek(reader)?, None, None)?, None)
+            (ffmpeg::format::input_from_stream(StreamIo::from_read_seek(reader)?, None, Some(reader_options()))?, None)
         }
         Origin::Hls { playlist, fetch } => {
             let hls = Box::new(Hls {
@@ -274,6 +274,19 @@ pub(super) fn open(origin: &Origin) -> Result<Opened> {
         }
     };
     Ok(Opened { input, _hls: hls })
+}
+
+/// Open options for a custom reader: no protocol is needed, so nested opens
+/// (DASH BaseURL, concat `file`, ...) are refused, and playlist-type demuxers
+/// are left out of probing. `format_whitelist` is matched per demuxer short name.
+fn reader_options() -> ffmpeg::Dictionary<'static> {
+    let mut options = ffmpeg::Dictionary::new();
+    options.set("protocol_whitelist", "none");
+    options.set(
+        "format_whitelist",
+        "matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,mpegts,avi,flv,asf,mpeg,mpegps,ogg,rm,mp3,aac,flac,wav",
+    );
+    options
 }
 
 /// The `io_open` state: the fetch callback and the contexts it handed out.
@@ -690,5 +703,47 @@ mod tests {
     fn decrypt_rejects_a_wrong_key() {
         let data = std::fs::read(assets().join("hls/clip0.ts")).unwrap();
         assert!(decrypt(data, &[0; 16], &[0; 16]).is_err());
+    }
+}
+
+#[cfg(test)]
+mod reader_tests {
+    use super::*;
+    use std::io::Cursor;
+    use std::process::Command;
+
+    /// `safe=0` lets the concat demuxer try absolute paths, so only the hardening can stop it.
+    fn open_bytes(bytes: Vec<u8>, hardened: bool) -> Result<Input, ffmpeg::Error> {
+        super::super::ffmpeg::init();
+        let mut options = if hardened { reader_options() } else { ffmpeg::Dictionary::new() };
+        options.set("safe", "0");
+        ffmpeg::format::input_from_stream(StreamIo::from_read_seek(Cursor::new(bytes)).unwrap(), None, Some(options))
+    }
+
+    #[test]
+    fn reader_refuses_nested_opens_and_playlists() {
+        let dir = std::env::temp_dir().join(format!("gpui-media-reader-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mkv = dir.join("a.mkv");
+        let mp4 = dir.join("a.mp4");
+        for out in [&mkv, &mp4] {
+            let ok = Command::new("ffmpeg")
+                .args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=d=1:s=64x64:r=10"])
+                .arg(out)
+                .status();
+            if !ok.map(|s| s.success()).unwrap_or(false) {
+                eprintln!("no ffmpeg binary, skipping");
+                return;
+            }
+        }
+        // Ordinary containers still play.
+        for f in [&mkv, &mp4] {
+            assert!(open_bytes(std::fs::read(f).unwrap(), true).is_ok(), "{f:?} must open");
+        }
+        // A concat script naming a real local file: opens it unhardened (control), not hardened.
+        let concat = format!("ffconcat version 1.0\nfile '{}'\n", mkv.display()).into_bytes();
+        assert!(open_bytes(concat.clone(), false).is_ok(), "control: concat should follow the file");
+        assert!(open_bytes(concat, true).is_err());
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
