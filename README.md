@@ -52,7 +52,7 @@ The atlas of GPUI's renderer has to hand out the current frame's texture for
 the placeholder image each frame is drawn through. That needs two patched GPUI
 crates, which an application takes through `[patch.crates-io]`: gpui-mobile's
 `gpui-pre-wgpu` (Android, iOS, Linux; the same copy serves gpui-mobile's
-`offscreen`) and this repository's `gpui-pre-windows` (Windows). macOS needs
+`offscreen`) and this repository's `gpui-pre-d3d11` (Windows). macOS needs
 neither.
 
 ```toml
@@ -62,7 +62,7 @@ gpui_media = { package = "gpui-media", git = "https://github.com/zhu0210/gpui-me
 [patch.crates-io]
 # Use the gpui-mobile rev gpui-media's Cargo.toml names.
 gpui-pre-wgpu = { git = "https://github.com/zhu0210/gpui-mobile", rev = "<gpui-mobile rev>" }
-gpui-pre-windows = { git = "https://github.com/zhu0210/gpui-media", rev = "<rev>" }
+gpui-pre-d3d11 = { git = "https://github.com/zhu0210/gpui-media", rev = "<rev>" }
 ```
 
 An application on phones depends on gpui-mobile itself too; it must be the same
@@ -104,7 +104,7 @@ gpui-media follows gpui-mobile, on one `gpui-pre` version:
 1. Move gpui-mobile first (its `vendor/README.md`) and push it.
 2. Here, bump every `=0.3.x` pin in `Cargo.toml`, and the gpui-mobile `rev`
    (both the dependency and the `gpui-pre-wgpu` patch).
-3. Re-vendor `gpui-pre-windows`:
+3. Re-vendor `gpui-pre-d3d11`:
 
    ```sh
    vendor/update.sh <version>
@@ -113,7 +113,7 @@ gpui-media follows gpui-mobile, on one `gpui-pre` version:
    It fetches the published crate into the cargo registry if it isn't there.
 
    A hunk that no longer applies stops it: fix it by hand in
-   `vendor/gpui-pre-windows`, then `vendor/update.sh <version> --repatch`.
+   `vendor/gpui-pre-d3d11`, then `vendor/update.sh <version> --repatch`.
 4. Run the checks above and the desktop video workflow.
 
 ## Licence

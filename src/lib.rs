@@ -9,7 +9,7 @@
 //! [`RenderImage`] whose id the patched `gpui-pre-wgpu` atlas answers with the
 //! current frame's texture (`gpui_wgpu::set_external_texture`). Applications
 //! must therefore patch `gpui-pre-wgpu` with gpui-mobile's `vendor/gpui-pre-wgpu`
-//! (and `gpui-pre-windows` with this crate's `vendor/gpui-pre-windows` when
+//! (and `gpui-pre-d3d11` with this crate's `vendor/gpui-pre-d3d11` when
 //! they build for Windows); the README has the lines.
 //!
 //! - Android: `AMediaExtractor` + `AMediaCodec` decode into an `AImageReader`;
@@ -37,8 +37,8 @@
 //!       ignores `corner_radii` there.
 //!     - Windows: through Direct3D 11 on the renderer's own device; the video
 //!       processor converts each decoder texture to BGRA on the GPU, drawn
-//!       through the patched `gpui-pre-windows` atlas
-//!       (`vendor/gpui-pre-windows`, `gpui_windows::set_external_texture`).
+//!       through the patched `gpui-pre-d3d11` atlas
+//!       (`vendor/gpui-pre-d3d11`, `gpui_d3d11::set_external_texture`).
 //!     - Software-decoded frames are converted by swscale and copied once.
 //!       Turned videos decode in software.
 
@@ -380,7 +380,7 @@ impl Drop for VideoFrames {
         #[cfg(any(target_os = "android", target_os = "ios", all(feature = "ffmpeg", target_os = "linux")))]
         gpui_wgpu::remove_external_texture(self.image.id);
         #[cfg(all(feature = "ffmpeg", target_os = "windows"))]
-        gpui_windows::remove_external_texture(self.image.id);
+        gpui_d3d11::remove_external_texture(self.image.id);
     }
 }
 

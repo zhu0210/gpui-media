@@ -100,7 +100,7 @@ fn main() {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..Default::default()
             },
-            |_, cx| {
+            move |_, cx| {
                 // Opened once the window has its GPU, so VA-API decodes on it.
                 let video = match (clip.as_str(), mode.as_deref()) {
                     ("hls", _) => {
@@ -157,7 +157,7 @@ fn main() {
                 player
             },
         )
-        .unwrap();
+        .detach_and_log_err(cx);
         cx.activate(true);
     });
 }

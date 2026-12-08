@@ -71,16 +71,16 @@ impl AudioSink for Cpal {
         });
         let config = cpal::StreamConfig {
             channels: channels as u16,
-            sample_rate: cpal::SampleRate(rate as u32),
+            sample_rate: rate as u32,
             buffer_size: cpal::BufferSize::Default,
         };
         let stream = device.build_output_stream(
-            &config,
+            config,
             {
                 let ring = ring.clone();
                 move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
                     let timestamp = info.timestamp();
-                    let latency = timestamp.playback.duration_since(&timestamp.callback).unwrap_or_default();
+                    let latency = timestamp.playback.duration_since(timestamp.callback);
                     let mut state = ring.lock();
                     // The first frame of this buffer plays after the latency.
                     state.stamp = Some((state.played, monotonic_ns() + latency.as_nanos() as i64));
@@ -98,7 +98,7 @@ impl AudioSink for Cpal {
             None,
         )?;
         stream.pause()?;
-        let name = device.name().unwrap_or_default();
+        let name = device.description().map(|d| d.name().to_owned()).unwrap_or_default();
         log::info!("video: audio through cpal on {name:?}, {rate} Hz, {channels} channels");
         Ok(Self {
             stream,

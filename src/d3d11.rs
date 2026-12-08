@@ -2,7 +2,7 @@
 //! draws with, so each frame is one of that device's textures (a slice of the
 //! decoder's NV12 or P010 array). The device's video processor converts it to
 //! a BGRA texture on the GPU, cropped to the picture, with the stream's
-//! matrix and range; the patched `gpui-pre-windows` atlas draws that texture
+//! matrix and range; the patched `gpui-pre-d3d11` atlas (the Direct3D 11 renderer `gpui-pre-windows` draws with) draws that texture
 //! wherever the frame's image is painted. Software-decoded frames are
 //! converted to BGRA by swscale and copied into a texture. Audio plays through
 //! cpal (WASAPI).
@@ -44,7 +44,7 @@ impl Platform for Direct3D {
     type Sink = Cpal;
 
     fn hardware() -> Option<HardwareTarget> {
-        let Some(device) = gpui_windows::directx_device() else {
+        let Some(device) = gpui_d3d11::directx_device() else {
             log::warn!("video: no Direct3D device yet, decoding in software");
             return None;
         };
@@ -68,7 +68,7 @@ impl Platform for Direct3D {
     }
 
     fn present(&self, picture: Picture, rotation: i32, image_id: ImageId) -> Result<(&'static str, (u32, u32))> {
-        let device = gpui_windows::directx_device().ok_or_else(|| anyhow!("no Direct3D device yet"))?;
+        let device = gpui_d3d11::directx_device().ok_or_else(|| anyhow!("no Direct3D device yet"))?;
         let frame = &picture.frame;
         let mut target = self.target.borrow_mut();
         let (target, path) = if frame.format() == Pixel::D3D11 {
@@ -100,7 +100,7 @@ impl Platform for Direct3D {
             (target, "software frame copied into a texture")
         };
         let (width, height) = target.size;
-        gpui_windows::set_external_texture(
+        gpui_d3d11::set_external_texture(
             image_id,
             &target.view,
             Size {
