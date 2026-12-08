@@ -36,7 +36,7 @@ ffmpeg-next = { version = "=9.1.0", optional = true, default-features = false, f
 # ── Phones: the platform's JNI env, app visibility and GPU context ───────────
 
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
-gpui_mobile = { package = "gpui-pre-mobile", git = "https://github.com/zhu0210/gpui-mobile", rev = "91b32a82d150c9ce4a66b1b02b0cb0ca50601c18", default-features = false }
+gpui_mobile = { package = "gpui-pre-mobile", git = "https://github.com/zhu0210/gpui-mobile", rev = "c896d73e216831e737b4ed4edbb63f153177d1d8", default-features = false }
 # The window's wgpu context and the external-texture hook: the vendored
 # `gpui-pre-wgpu` of gpui-mobile (see `[patch.crates-io]`).
 gpui_wgpu = { package = "gpui-pre-wgpu", version = "=0.3.16" }
@@ -87,5 +87,5 @@ required-features = ["ffmpeg"]
 # 11 atlas and its device handed out (`vendor/README.md`). Applications patch
 # both the same way (README).
 [patch.crates-io]
-gpui-pre-wgpu = { git = "https://github.com/zhu0210/gpui-mobile", rev = "91b32a82d150c9ce4a66b1b02b0cb0ca50601c18" }
+gpui-pre-wgpu = { git = "https://github.com/zhu0210/gpui-mobile", rev = "c896d73e216831e737b4ed4edbb63f153177d1d8" }
 gpui-pre-d3d11 = { path = "vendor/gpui-pre-d3d11" }
