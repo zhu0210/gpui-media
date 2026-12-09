@@ -344,6 +344,8 @@ struct Demuxer {
     subtitles: Option<(usize, ffmpeg::decoder::Subtitle)>,
     /// Whether streams nobody reads are skipped.
     discard: bool,
+    /// Whether a packet the decoder refused was told of since the last seek.
+    refused: bool,
 }
 
 impl Demuxer {
@@ -377,6 +379,7 @@ impl Demuxer {
             // streams left when others in their segments are discarded; skip
             // whole variant playlists once multi-variant HLS matters.
             discard: !matches!(origin, Origin::Hls { .. }),
+            refused: false,
         };
         let parameters = demuxer.switch(index)?;
         Ok((demuxer, parameters))
@@ -527,8 +530,13 @@ impl Demuxer {
                 self.pending = Some(packet);
                 Ok(())
             }
-            // A damaged packet: skip it, as players do.
-            Err(ffmpeg::Error::InvalidData) => Ok(()),
+            // A damaged packet: skip it, as players do (said once a seek).
+            Err(ffmpeg::Error::InvalidData) => {
+                if !std::mem::replace(&mut self.refused, true) {
+                    log::warn!("video: the decoder refused a packet at {} ms (keyframe: {})", self.micros(packet.pts()) / 1000, packet.is_key());
+                }
+                Ok(())
+            }
             Err(error) => Err(error).context("decoding a packet"),
         }
     }
@@ -551,6 +559,7 @@ impl Demuxer {
         decoder.flush();
         self.pending = None;
         self.input_done = false;
+        self.refused = false;
         Ok(())
     }
 

@@ -263,6 +263,7 @@ impl Shared {
             return;
         }
         if state.holding {
+            log::info!("video: the clock starts at {} ms, from the sound", media_us / 1000);
             state.holding = false;
             state.settle();
         } else if !state.running || time_ns <= state.started_ns {
@@ -322,6 +323,9 @@ pub(super) trait VideoSource {
 /// reaches it; drops late frames and, after a seek, those before the target.
 pub(super) fn play_video<S: VideoSource>(source: &mut S, shared: &Shared) -> Result<()> {
     let (mut generation, mut target, mut first, mut last_us) = (0, 0, false, 0);
+    // Frames left out since the last seek, before the target and late: told once the first
+    // on time shows, to find where a start goes wrong.
+    let (mut before, mut late, mut told) = (0u32, 0u32, false);
     loop {
         let mut state = shared.lock();
         if state.stop {
@@ -333,6 +337,7 @@ pub(super) fn play_video<S: VideoSource>(source: &mut S, shared: &Shared) -> Res
             drop(state);
             source.seek(target)?;
             first = true;
+            (before, late, told) = (0, 0, false);
             continue;
         }
         if let Some(video_end) = state.video_end_us {
@@ -371,10 +376,12 @@ pub(super) fn play_video<S: VideoSource>(source: &mut S, shared: &Shared) -> Res
         };
         last_us = pts;
         let render = if pts < target {
+            before += 1;
             false
         } else if first {
             // The first frame after a seek shows at once, even when paused.
             first = false;
+            log::info!("video: first frame after the seek to {} ms is at {} ms ({before} before the target left out)", target / 1000, pts / 1000);
             shared.update(|state| {
                 if state.seek_generation == generation && !state.audio {
                     state.holding = false;
@@ -382,7 +389,16 @@ pub(super) fn play_video<S: VideoSource>(source: &mut S, shared: &Shared) -> Res
             });
             true
         } else {
-            shared.wait_until(generation, pts).is_some_and(|late| late <= LATE_US)
+            let on_time = shared.wait_until(generation, pts).is_some_and(|late| late <= LATE_US);
+            if !on_time {
+                late += 1;
+            } else if !told {
+                told = true;
+                if late > 0 {
+                    log::warn!("video: {late} late frames dropped after the seek to {} ms, showing from {} ms", target / 1000, pts / 1000);
+                }
+            }
+            on_time
         };
         source.release(frame, render)?;
     }
@@ -524,6 +540,9 @@ pub(super) fn play_audio<S: AudioSink>(source: &mut dyn AudioSource, shared: &Sh
                 }
                 &scratch[..]
             };
+            if base.is_none() {
+                log::info!("video: first sound after the seek to {} ms is at {} ms", target / 1000, pts / 1000);
+            }
             let (base_frames, base_us, base_speed) = match base {
                 Some(base) if base.2 == speed => base,
                 _ => *base.insert((stream.frames_written(), pts, speed)),
