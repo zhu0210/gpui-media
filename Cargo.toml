@@ -81,11 +81,12 @@ env_logger = "0.11"
 name = "desktop_video"
 required-features = ["ffmpeg"]
 
-# gpui-mobile's `gpui-pre-wgpu` 0.3.16: the atlas answers a video's placeholder
-# image with the current frame's texture (`set_external_texture`), DMA-BUF
-# import on Linux. `gpui-pre-d3d11` 0.3.16 with the same hook in its Direct3D
-# 11 atlas and its device handed out (`vendor/README.md`). Applications patch
-# both the same way (README).
+# This branch builds on gpui-fast (zhu0210/gpui-fast, branch `cirrus`): its `compat/`
+# crates stand in for every `gpui-pre*` package, and its `gpui-pre-wgpu` and
+# `gpui-pre-d3d11` carry the video hooks (`set_external_texture`, DMA-BUF import
+# on Linux, the Direct3D 11 device). Applications patch them the same way.
 [patch.crates-io]
-gpui-pre-wgpu = { git = "https://github.com/zhu0210/gpui-mobile", rev = "7b01a24c35075c61c50795a8b55c922980ab82bc" }
-gpui-pre-d3d11 = { path = "vendor/gpui-pre-d3d11" }
+gpui-pre = { git = "https://github.com/zhu0210/gpui-fast", rev = "acc69cadfe2453344d6e9784d56f5e8462aab45e" }
+gpui-pre-platform = { git = "https://github.com/zhu0210/gpui-fast", rev = "acc69cadfe2453344d6e9784d56f5e8462aab45e" }
+gpui-pre-wgpu = { git = "https://github.com/zhu0210/gpui-fast", rev = "acc69cadfe2453344d6e9784d56f5e8462aab45e" }
+gpui-pre-d3d11 = { git = "https://github.com/zhu0210/gpui-fast", rev = "acc69cadfe2453344d6e9784d56f5e8462aab45e" }
