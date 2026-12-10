@@ -1345,6 +1345,8 @@ impl Importer {
                     view_formats: &[],
                 },
                 wgpu::TextureUses::UNINITIALIZED,
+                // The decoder wrote it: its contents are valid, and wgpu mustn't clear them first.
+                true,
             );
             let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("video frame initialization"),

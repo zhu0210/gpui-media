@@ -204,6 +204,8 @@ fn import_plane(
                 view_formats: &[],
             },
             wgpu::TextureUses::UNINITIALIZED,
+            // The decoder wrote it: its contents are valid, and wgpu mustn't clear them first.
+            true,
         ))
     }
 }
