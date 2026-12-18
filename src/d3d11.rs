@@ -2,7 +2,7 @@
 //! draws with, so each frame is one of that device's textures (a slice of the
 //! decoder's NV12 or P010 array). The device's video processor converts it to
 //! a BGRA texture on the GPU, cropped to the picture, with the stream's
-//! matrix and range; the patched `gpui-pre-d3d11` atlas (the Direct3D 11 renderer `gpui-pre-windows` draws with) draws that texture
+//! matrix and range; the patched `gpui_renderer_d3d11` atlas (the Direct3D 11 renderer `gpui_platform_windows` draws with) draws that texture
 //! wherever the frame's image is painted. Software-decoded frames are
 //! converted to BGRA by swscale and copied into a texture. Audio plays through
 //! cpal (WASAPI).

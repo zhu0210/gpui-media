@@ -1,4 +1,4 @@
-// Modified for gpui-pre-mobile: external textures drawn in place of an image's tile.
+// Modified for gpui-mobile: external textures drawn in place of an image's tile.
 use etagere::AtlasAllocator;
 use parking_lot::Mutex;
 use windows::Win32::Graphics::{
@@ -13,8 +13,8 @@ use windows::Win32::Graphics::{
 };
 
 use gpui::{
-    AtlasBackend, AtlasKey, AtlasState, AtlasTextureId, AtlasTextureKind, AtlasTextureList,
-    AtlasTile, Bounds, DevicePixels, ImageId, PlatformAtlas, Point, Size, TileId,
+    AtlasBackend, AtlasInvalidationFlag, AtlasKey, AtlasState, AtlasTextureId, AtlasTextureKind,
+    AtlasTextureList, AtlasTile, Bounds, DevicePixels, ImageId, PlatformAtlas, Point, Size, TileId,
 };
 
 const DEFAULT_ATLAS_SIZE: Size<DevicePixels> = Size {
@@ -34,7 +34,10 @@ fn is_dedicated_size(size: Size<DevicePixels>) -> bool {
     size.width.0 > DEDICATED_TEXTURE_THRESHOLD || size.height.0 > DEDICATED_TEXTURE_THRESHOLD
 }
 
-pub(crate) struct DirectXAtlas(Mutex<AtlasState<DirectXAtlasTextures>>);
+pub(crate) struct DirectXAtlas {
+    state: Mutex<AtlasState<DirectXAtlasTextures>>,
+    glyphs_invalidated: AtlasInvalidationFlag,
+}
 
 struct ExternalTexture {
     image_id: ImageId,
@@ -130,13 +133,18 @@ struct DirectXAtlasTexture {
 
 impl DirectXAtlas {
     pub(crate) fn new(device: &ID3D11Device, device_context: &ID3D11DeviceContext) -> Self {
-        DirectXAtlas(Mutex::new(AtlasState::new(DirectXAtlasTextures {
+        let state = AtlasState::new(DirectXAtlasTextures {
             device: device.clone(),
             device_context: device_context.clone(),
             monochrome_textures: Default::default(),
             polychrome_textures: Default::default(),
             subpixel_textures: Default::default(),
-        })))
+        });
+        let glyphs_invalidated = state.glyphs_invalidated_flag();
+        DirectXAtlas {
+            state: Mutex::new(state),
+            glyphs_invalidated,
+        }
     }
 
     /// Returns the view backing `id`, or `None` once every tile in it has been
@@ -150,7 +158,7 @@ impl DirectXAtlas {
         if let Some(view) = external_texture_view(id) {
             return Some([Some(view)]);
         }
-        let lock = self.0.lock();
+        let lock = self.state.lock();
         let texture = lock.backend.texture(id)?;
         Some(texture.view.clone())
     }
@@ -160,10 +168,9 @@ impl DirectXAtlas {
         device: &ID3D11Device,
         device_context: &ID3D11DeviceContext,
     ) {
-        // External textures belong to the lost device; their owners register new ones.
+        // External textures belong to the lost device. Their owners register new ones.
         EXTERNAL_TEXTURES.lock().clear();
-        let mut lock = self.0.lock();
-        lock.clear(|textures| {
+        self.state.lock().clear(|textures| {
             textures.device = device.clone();
             textures.device_context = device_context.clone();
             textures.monochrome_textures = AtlasTextureList::default();
@@ -184,19 +191,23 @@ impl PlatformAtlas for DirectXAtlas {
         if let Some(tile) = external_tile(&key) {
             return Ok(Some(tile));
         }
-        self.0.lock().get_or_insert_with(key, build)
+        self.state.lock().get_or_insert_with(key, build)
     }
 
     fn remove(&self, key: &AtlasKey) {
-        self.0.lock().remove(key);
+        self.state.lock().remove(key);
     }
 
     fn remove_where(&self, predicate: &mut dyn FnMut(&AtlasKey) -> bool) {
-        self.0.lock().remove_where(predicate);
+        self.state.lock().remove_where(predicate);
     }
 
     fn texture_bytes(&self, texture_id: AtlasTextureId) -> usize {
-        self.0.lock().texture_bytes(texture_id)
+        self.state.lock().texture_bytes(texture_id)
+    }
+
+    fn take_glyphs_invalidated(&self) -> bool {
+        self.glyphs_invalidated.take()
     }
 }
 

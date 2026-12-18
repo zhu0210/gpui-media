@@ -500,9 +500,12 @@ fn import(cache: &TextureCache, buffer: CFRef, device: &wgpu::Device) -> Result<
                 dimension: wgpu::TextureDimension::D2,
                 format: wgpu::TextureFormat::Bgra8Unorm,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                texture_binding_view_dimension: None,
                 view_formats: &[],
             },
             wgpu::TextureUses::RESOURCE,
+            // The decoder wrote it: its contents are valid, and wgpu mustn't clear them first.
+            true,
         )
     };
     Ok(texture)

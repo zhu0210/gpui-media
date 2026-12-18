@@ -32,9 +32,16 @@ impl Platform for Linux {
             return None;
         };
         let info = context.adapter.get_info();
-        if info.backend != wgpu::Backend::Vulkan
-            || !context.device.features().contains(wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF)
-        {
+        // wgpu 31 exposes DMA-BUF import through the enabled Vulkan extensions.
+        // SAFETY: only read the extension list while the device guard is alive.
+        let can_import = unsafe { context.device.as_hal::<wgpu::hal::api::Vulkan>() }
+            .is_some_and(|device| {
+                let extensions = device.enabled_device_extensions();
+                extensions.contains(&c"VK_KHR_external_memory_fd")
+                    && extensions.contains(&c"VK_EXT_external_memory_dma_buf")
+                    && extensions.contains(&c"VK_EXT_image_drm_format_modifier")
+            });
+        if !can_import {
             log::warn!("video: {} cannot import DMA-BUFs, decoding in software", info.name);
             return None;
         }
@@ -183,6 +190,7 @@ fn import_plane(
                     format,
                     usage: wgpu::TextureUses::RESOURCE,
                     memory_flags: wgpu::hal::MemoryFlags::empty(),
+                    texture_binding_view_dimension: None,
                     view_formats: vec![],
                 },
                 plane.modifier,
@@ -201,9 +209,12 @@ fn import_plane(
                 dimension: wgpu::TextureDimension::D2,
                 format,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                texture_binding_view_dimension: None,
                 view_formats: &[],
             },
             wgpu::TextureUses::UNINITIALIZED,
+            // The decoder wrote it: its contents are valid, and wgpu mustn't clear them first.
+            true,
         ))
     }
 }

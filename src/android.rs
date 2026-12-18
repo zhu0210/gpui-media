@@ -11,7 +11,7 @@
 //! frame's `AHardwareBuffer` in a `VkImage` with the buffer's external format
 //! and draws it once through a YCbCr-converting sampler into an RGBA8 texture,
 //! applying the crop and the display rotation. No pixels pass through the CPU.
-//! It needs the Vulkan device extensions that the vendored `gpui-pre-wgpu`
+//! It needs the Vulkan device extensions that the vendored `gpui_renderer_wgpu`
 //! enables on Android.
 
 use anyhow::{anyhow, bail, Context as _, Result};
@@ -1159,7 +1159,7 @@ impl Importer {
             .is_none_or(|pipeline| pipeline.key != key || pipeline.device.handle() != raw.handle())
         {
             // SAFETY: the device enabled samplerYcbcrConversion (vendored
-            // gpui-pre-wgpu) and the key comes from this device's AHB properties.
+            // gpui_renderer_wgpu) and the key comes from this device's AHB properties.
             self.pipeline = Some(Arc::new(unsafe { ConversionPipeline::new(device.clone(), raw.clone(), key) }?));
         }
         let pipeline = self.pipeline.clone().ok_or_else(|| anyhow!("missing pipeline"))?;
@@ -1327,6 +1327,7 @@ impl Importer {
                     format: wgpu::TextureFormat::Rgba8Unorm,
                     usage: wgpu::TextureUses::RESOURCE | wgpu::TextureUses::COLOR_TARGET,
                     memory_flags: wgpu::hal::MemoryFlags::empty(),
+                    texture_binding_view_dimension: None,
                     view_formats: Vec::new(),
                 },
                 Some(Box::new(move || drop(retained))),
@@ -1342,9 +1343,11 @@ impl Importer {
                     dimension: wgpu::TextureDimension::D2,
                     format: wgpu::TextureFormat::Rgba8Unorm,
                     usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
+                    texture_binding_view_dimension: None,
                     view_formats: &[],
                 },
                 wgpu::TextureUses::UNINITIALIZED,
+                false, // This output is cleared below before the raw conversion.
             );
             let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("video frame initialization"),

@@ -1,23 +1,23 @@
-diff -ruN gpui-pre-d3d11-0.3.16/src/directx_atlas.rs gpui-pre-d3d11-patched/src/directx_atlas.rs
---- gpui-pre-d3d11-0.3.16/src/directx_atlas.rs
-+++ gpui-pre-d3d11-patched/src/directx_atlas.rs
+diff -ruN gpui_renderer_d3d11-0.3.0/src/directx_atlas.rs gpui_renderer_d3d11-patched/src/directx_atlas.rs
+--- gpui_renderer_d3d11-0.3.0/src/directx_atlas.rs
++++ gpui_renderer_d3d11-patched/src/directx_atlas.rs
 @@ -1,3 +1,4 @@
-+// Modified for gpui-pre-mobile: external textures drawn in place of an image's tile.
++// Modified for gpui-mobile: external textures drawn in place of an image's tile.
  use etagere::AtlasAllocator;
  use parking_lot::Mutex;
  use windows::Win32::Graphics::{
 @@ -13,7 +14,7 @@
  
  use gpui::{
-     AtlasBackend, AtlasKey, AtlasState, AtlasTextureId, AtlasTextureKind, AtlasTextureList,
--    AtlasTile, Bounds, DevicePixels, PlatformAtlas, Point, Size,
-+    AtlasTile, Bounds, DevicePixels, ImageId, PlatformAtlas, Point, Size, TileId,
+     AtlasBackend, AtlasInvalidationFlag, AtlasKey, AtlasState, AtlasTextureId, AtlasTextureKind,
+-    AtlasTextureList, AtlasTile, Bounds, DevicePixels, PlatformAtlas, Point, Size,
++    AtlasTextureList, AtlasTile, Bounds, DevicePixels, ImageId, PlatformAtlas, Point, Size, TileId,
  };
  
  const DEFAULT_ATLAS_SIZE: Size<DevicePixels> = Size {
-@@ -35,6 +36,78 @@
- 
- pub(crate) struct DirectXAtlas(Mutex<AtlasState<DirectXAtlasTextures>>);
+@@ -38,6 +39,78 @@
+     glyphs_invalidated: AtlasInvalidationFlag,
+ }
  
 +struct ExternalTexture {
 +    image_id: ImageId,
@@ -94,40 +94,40 @@ diff -ruN gpui-pre-d3d11-0.3.16/src/directx_atlas.rs gpui-pre-d3d11-patched/src/
  struct DirectXAtlasTextures {
      device: ID3D11Device,
      device_context: ID3D11DeviceContext,
-@@ -74,6 +147,9 @@
+@@ -82,6 +155,9 @@
          &self,
          id: AtlasTextureId,
      ) -> Option<[Option<ID3D11ShaderResourceView>; 1]> {
 +        if let Some(view) = external_texture_view(id) {
 +            return Some([Some(view)]);
 +        }
-         let lock = self.0.lock();
+         let lock = self.state.lock();
          let texture = lock.backend.texture(id)?;
          Some(texture.view.clone())
-@@ -84,6 +160,8 @@
+@@ -92,6 +168,8 @@
          device: &ID3D11Device,
          device_context: &ID3D11DeviceContext,
      ) {
-+        // External textures belong to the lost device; their owners register new ones.
++        // External textures belong to the lost device. Their owners register new ones.
 +        EXTERNAL_TEXTURES.lock().clear();
-         let mut lock = self.0.lock();
-         lock.clear(|textures| {
+         self.state.lock().clear(|textures| {
              textures.device = device.clone();
-@@ -103,6 +181,9 @@
+             textures.device_context = device_context.clone();
+@@ -110,6 +188,9 @@
              Option<(Size<DevicePixels>, std::borrow::Cow<'a, [u8]>)>,
          >,
      ) -> anyhow::Result<Option<AtlasTile>> {
 +        if let Some(tile) = external_tile(&key) {
 +            return Ok(Some(tile));
 +        }
-         self.0.lock().get_or_insert_with(key, build)
+         self.state.lock().get_or_insert_with(key, build)
      }
  
-diff -ruN gpui-pre-d3d11-0.3.16/src/directx_devices.rs gpui-pre-d3d11-patched/src/directx_devices.rs
---- gpui-pre-d3d11-0.3.16/src/directx_devices.rs
-+++ gpui-pre-d3d11-patched/src/directx_devices.rs
+diff -ruN gpui_renderer_d3d11-0.3.0/src/directx_devices.rs gpui_renderer_d3d11-patched/src/directx_devices.rs
+--- gpui_renderer_d3d11-0.3.0/src/directx_devices.rs
++++ gpui_renderer_d3d11-patched/src/directx_devices.rs
 @@ -1,3 +1,4 @@
-+// Modified for gpui-pre-mobile: the renderer's device, for whoever makes external textures.
++// Modified for gpui-mobile: the renderer's device, for whoever makes external textures.
  use anyhow::{Context, Result};
  use gpui_util::ResultExt;
  use itertools::Itertools;
@@ -155,14 +155,14 @@ diff -ruN gpui-pre-d3d11-0.3.16/src/directx_devices.rs gpui-pre-d3d11-patched/sr
          Ok(Self {
              adapter,
              dxgi_factory,
-diff -ruN gpui-pre-d3d11-0.3.16/src/gpui_d3d11.rs gpui-pre-d3d11-patched/src/gpui_d3d11.rs
---- gpui-pre-d3d11-0.3.16/src/gpui_d3d11.rs
-+++ gpui-pre-d3d11-patched/src/gpui_d3d11.rs
+diff -ruN gpui_renderer_d3d11-0.3.0/src/gpui_renderer_d3d11.rs gpui_renderer_d3d11-patched/src/gpui_renderer_d3d11.rs
+--- gpui_renderer_d3d11-0.3.0/src/gpui_renderer_d3d11.rs
++++ gpui_renderer_d3d11-patched/src/gpui_renderer_d3d11.rs
 @@ -16,6 +16,10 @@
  use directx_devices::{DirectXDevices, try_to_recover_from_device_lost};
  pub use directx_renderer::D3D11Renderer;
  
-+// gpui-pre-mobile: video frames drawn as images (gpui-media).
++// gpui-mobile: video frames drawn as images (gpui-media).
 +pub use directx_atlas::{remove_external_texture, set_external_texture};
 +pub use directx_devices::directx_device;
 +

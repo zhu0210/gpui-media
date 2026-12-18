@@ -16,7 +16,7 @@ use windows::Win32::Foundation::HWND;
 use directx_devices::{DirectXDevices, try_to_recover_from_device_lost};
 pub use directx_renderer::D3D11Renderer;
 
-// gpui-pre-mobile: video frames drawn as images (gpui-media).
+// gpui-mobile: video frames drawn as images (gpui-media).
 pub use directx_atlas::{remove_external_texture, set_external_texture};
 pub use directx_devices::directx_device;
 

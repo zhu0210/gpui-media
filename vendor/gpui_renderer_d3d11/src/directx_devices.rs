@@ -1,4 +1,4 @@
-// Modified for gpui-pre-mobile: the renderer's device, for whoever makes external textures.
+// Modified for gpui-mobile: the renderer's device, for whoever makes external textures.
 use anyhow::{Context, Result};
 use gpui_util::ResultExt;
 use itertools::Itertools;
