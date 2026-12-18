@@ -97,7 +97,7 @@ impl AudioSink for Cpal {
             |error| log::warn!("video: audio output error: {error}"),
             None,
         )?;
-        stream.pause()?;
+        // CPAL opens streams stopped. ALSA rejects a pause before the first play.
         let name = device.description().map(|d| d.name().to_owned()).unwrap_or_default();
         log::info!("video: audio through cpal on {name:?}, {rate} Hz, {channels} channels");
         Ok(Self {

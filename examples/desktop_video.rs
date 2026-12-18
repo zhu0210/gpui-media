@@ -138,7 +138,11 @@ fn main() {
                             cx.background_executor().timer(Duration::from_secs_f32(seconds)).await;
                             let shown = player.read_with(cx, |player, _| player.video.frames_shown()).unwrap_or(0);
                             println!("frames shown: {shown}");
-                            std::process::exit(if shown > 0 { 0 } else { 1 });
+                            if shown == 0 {
+                                std::process::exit(1);
+                            }
+                            // Let GPUI drop the player before the VA-API driver shuts down.
+                            cx.update(|cx| cx.quit());
                         }
                     })
                     .detach();
